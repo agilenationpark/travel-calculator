@@ -1,20 +1,18 @@
-// Import Yjs and WebSocket Provider from CDN
-import * as Y from 'https://esm.sh/yjs@13';
-import { WebsocketProvider } from 'https://esm.sh/y-websocket@1.5';
+// Import Yjs and WebSocket Provider from CDN (pinned matching versions)
+import * as Y from 'https://cdn.jsdelivr.net/npm/yjs@13.6.10/+esm';
+import { WebsocketProvider } from 'https://cdn.jsdelivr.net/npm/y-websocket@1.5.4/+esm';
 
 // --- ROOM CONFIGURATION (Serverless Sync Room) ---
 const urlParams = new URLSearchParams(window.location.search);
 let room = urlParams.get('room');
 
 if (!room) {
-  // Try loading from LocalStorage, otherwise generate a random one
   room = localStorage.getItem('travel_calculator_room');
   if (!room || room === 'undefined') {
     room = 'camping-' + Math.random().toString(36).substring(2, 8);
   }
   localStorage.setItem('travel_calculator_room', room);
   
-  // Rewrite URL with room query parameter
   const newUrl = `${window.location.origin}${window.location.pathname}?room=${room}`;
   window.history.replaceState({}, document.title, newUrl);
 } else {
@@ -23,34 +21,53 @@ if (!room) {
 
 // --- YJS SHARED STATE INITIALIZATION ---
 const ydoc = new Y.Doc();
-// Connecting to a public free websocket broker
+// Use a reliable websocket server (demos.yjs.dev is the default)
 const provider = new WebsocketProvider('wss://demos.yjs.dev', `travel-calc-collab-${room}`, ydoc);
 
 const yexpenses = ydoc.getArray('expenses');
 const ymembers = ydoc.getArray('members');
 const ymeta = ydoc.getMap('meta');
 
-// Fallback Initial State (If room is brand new)
+// --- LOCAL CACHE / OFFLINE-FIRST STATE ---
 const initialMembers = ['윤선', '슬기', '윤아', '선미', '혜진'];
+const defaultSampleExpenses = [
+  { id: 1, date: '2026-06-05', description: '첫날 장보기', amount: 150000, payer: '윤선', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
+  { id: 2, date: '2026-06-06', description: '캠핑장 추가비', amount: 50000, payer: '슬기', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
+  { id: 3, date: '2026-06-06', description: '카페 커피', amount: 30000, payer: '윤아', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] }
+];
 
-// Local Cache Backup (In case public WebSocket room is cleared)
+let localCache = {
+  title: '제천 캠핑 정산',
+  members: [...initialMembers],
+  expenses: [...defaultSampleExpenses],
+  lastPayer: '윤아',
+  lastDate: '2026-06-06'
+};
+
+// Local Storage Backup Loader/Saver
 const getLocalBackup = () => {
   const saved = localStorage.getItem(`travel_backup_${room}`);
   if (saved) {
     try {
       return JSON.parse(saved);
     } catch(e) {
-      console.error(e);
+      console.error('Failed to parse local backup', e);
     }
   }
   return null;
 };
 
-const saveLocalBackup = (members, expenses, title, lastPayer, lastDate) => {
-  localStorage.setItem(`travel_backup_${room}`, JSON.stringify({
-    members, expenses, title, lastPayer, lastDate
-  }));
+const saveLocalBackup = () => {
+  localStorage.setItem(`travel_backup_${room}`, JSON.stringify(localCache));
 };
+
+// Load backup immediately (Offline-first / Instant load)
+const backup = getLocalBackup();
+if (backup) {
+  localCache = backup;
+} else {
+  saveLocalBackup();
+}
 
 // --- DOM ELEMENTS ---
 const tripTitleInput = document.getElementById('tripTitle');
@@ -78,6 +95,7 @@ const debtList = document.getElementById('debtList');
 const btnCopyResult = document.getElementById('btnCopyResult');
 const btnExportCSV = document.getElementById('btnExportCSV');
 const toastContainer = document.getElementById('toastContainer');
+const connStatusDot = document.getElementById('connStatus');
 
 // Filter Elements
 const filterMemberSelect = document.getElementById('filterMember');
@@ -88,103 +106,111 @@ const btnResetFilter = document.getElementById('btnResetFilter');
 let filterMemberValue = '';
 let filterDateValue = '';
 
-// --- HELPER TO GET CURRENT STATE ---
-function getAppState() {
-  return {
-    title: ymeta.get('title') || '제천 캠핑 정산',
-    members: ymembers.toArray(),
-    expenses: yexpenses.toArray(),
-    lastPayer: ymeta.get('lastPayer') || '',
-    lastDate: ymeta.get('lastDate') || ''
-  };
-}
+// --- INITIAL RENDER (Instant load from Cache) ---
+function runInitialRender() {
+  tripTitleInput.value = localCache.title;
+  const today = new Date().toISOString().split('T')[0];
+  expDateInput.value = localCache.lastDate || today;
 
-// --- APP INITIALIZATION ---
-provider.on('sync', (isSynced) => {
-  if (isSynced) {
-    // If room is empty, check if we have local backup or default members
-    if (ymembers.length === 0) {
-      const backup = getLocalBackup();
-      if (backup && backup.members && backup.members.length > 0) {
-        // Restore from LocalStorage backup
-        ymembers.push(backup.members);
-        if (backup.expenses && backup.expenses.length > 0) {
-          yexpenses.push(backup.expenses);
-        }
-        ymeta.set('title', backup.title || '제천 캠핑 정산');
-        ymeta.set('lastPayer', backup.lastPayer || '');
-        ymeta.set('lastDate', backup.lastDate || '');
-        showToast('로컬 백업 데이터를 기반으로 실시간 룸을 동기화했습니다!');
-      } else {
-        // Load default members
-        ymembers.push(initialMembers);
-        ymeta.set('title', '제천 캠핑 정산');
-        
-        // Add sample expenses for fresh rooms
-        yexpenses.push([
-          { id: 1, date: '2026-06-05', description: '첫날 장보기', amount: 150000, payer: '윤선', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
-          { id: 2, date: '2026-06-06', description: '캠핑장 추가비', amount: 50000, payer: '슬기', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
-          { id: 3, date: '2026-06-06', description: '카페 커피', amount: 30000, payer: '윤아', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] }
-        ]);
-        ymeta.set('lastPayer', '윤아');
-        ymeta.set('lastDate', '2026-06-06');
-        showToast('실시간 공동 정산 룸이 시작되었습니다. 링크를 공유해보세요!');
-      }
-    } else {
-      showToast('실시간 공동 작업 세션에 연결되었습니다!');
-    }
-
-    // Set Default input Date
-    const today = new Date().toISOString().split('T')[0];
-    const state = getAppState();
-    expDateInput.value = state.lastDate || today;
-
-    // Initial Render
-    tripTitleInput.value = state.title;
-    renderMembers();
-    updateFilterDropdown();
-    renderExpenses();
-    calculateSettlement();
-  }
-});
-
-// Setup Observers for real-time collaboration updates
-ymembers.observe(() => {
   renderMembers();
   updateFilterDropdown();
   renderExpenses();
   calculateSettlement();
-  backupStateLocally();
+}
+
+// --- REALTIME SYNC AND CONNECTIVITY ---
+provider.on('status', (event) => {
+  if (event.status === 'connected') {
+    connStatusDot.className = 'conn-status-dot connected';
+    connStatusDot.title = '실시간 서버 연결됨';
+  } else {
+    connStatusDot.className = 'conn-status-dot disconnected';
+    connStatusDot.title = '연결 끊김 - 재연결 중...';
+  }
+});
+
+provider.on('sync', (isSynced) => {
+  if (isSynced) {
+    // If the room on the server is completely empty, populate it with our local cache
+    if (ymembers.length === 0) {
+      ydoc.transact(() => {
+        ymembers.push(localCache.members);
+        if (localCache.expenses.length > 0) {
+          yexpenses.push(localCache.expenses);
+        }
+        ymeta.set('title', localCache.title);
+        ymeta.set('lastPayer', localCache.lastPayer);
+        ymeta.set('lastDate', localCache.lastDate);
+      });
+      showToast('현재 기기의 데이터를 실시간 서버에 동기화했습니다!');
+    } else {
+      // If the server has data, load it into local cache
+      localCache.members = ymembers.toArray();
+      localCache.expenses = yexpenses.toArray();
+      localCache.title = ymeta.get('title') || '제천 캠핑 정산';
+      localCache.lastPayer = ymeta.get('lastPayer') || '';
+      localCache.lastDate = ymeta.get('lastDate') || '';
+      
+      tripTitleInput.value = localCache.title;
+      if (localCache.lastDate) expDateInput.value = localCache.lastDate;
+
+      renderMembers();
+      updateFilterDropdown();
+      renderExpenses();
+      calculateSettlement();
+      saveLocalBackup();
+      showToast('실시간 공동 문서와 성공적으로 동기화되었습니다!');
+    }
+  }
+});
+
+// Yjs Observers
+ymembers.observe(() => {
+  if (provider.synced) {
+    localCache.members = ymembers.toArray();
+    renderMembers();
+    updateFilterDropdown();
+    renderExpenses();
+    calculateSettlement();
+    saveLocalBackup();
+  }
 });
 
 yexpenses.observe(() => {
-  renderExpenses();
-  calculateSettlement();
-  backupStateLocally();
+  if (provider.synced) {
+    localCache.expenses = yexpenses.toArray();
+    renderExpenses();
+    calculateSettlement();
+    saveLocalBackup();
+  }
 });
 
 ymeta.observe(() => {
-  const state = getAppState();
-  tripTitleInput.value = state.title;
-  if (state.lastDate) expDateInput.value = state.lastDate;
-  if (state.lastPayer && state.members.includes(state.lastPayer)) {
-    expPayerSelect.value = state.lastPayer;
+  if (provider.synced) {
+    localCache.title = ymeta.get('title') || '제천 캠핑 정산';
+    localCache.lastPayer = ymeta.get('lastPayer') || '';
+    localCache.lastDate = ymeta.get('lastDate') || '';
+
+    tripTitleInput.value = localCache.title;
+    if (localCache.lastDate) expDateInput.value = localCache.lastDate;
+    if (localCache.lastPayer && localCache.members.includes(localCache.lastPayer)) {
+      expPayerSelect.value = localCache.lastPayer;
+    }
+    
+    calculateSettlement();
+    saveLocalBackup();
   }
-  calculateSettlement();
-  backupStateLocally();
 });
 
-// Save a backup locally on edits
-function backupStateLocally() {
-  const state = getAppState();
-  saveLocalBackup(state.members, state.expenses, state.title, state.lastPayer, state.lastDate);
-}
-
-// --- INITIALIZE LISTENERS ---
+// --- LISTENERS ---
 function initListeners() {
   // Title edits sync
   tripTitleInput.addEventListener('input', (e) => {
-    ymeta.set('title', e.target.value);
+    localCache.title = e.target.value;
+    saveLocalBackup();
+    if (provider.synced) {
+      ymeta.set('title', e.target.value);
+    }
   });
 
   // Member Form Submit
@@ -193,13 +219,22 @@ function initListeners() {
     const newName = memberNameInput.value.trim();
     if (!newName) return;
 
-    const state = getAppState();
-    if (state.members.includes(newName)) {
+    if (localCache.members.includes(newName)) {
       showToast('이미 존재하는 멤버 이름입니다.', 'danger');
       return;
     }
 
-    ymembers.push([newName]);
+    localCache.members.push(newName);
+    renderMembers();
+    updateFilterDropdown();
+    renderExpenses();
+    calculateSettlement();
+    saveLocalBackup();
+
+    if (provider.synced) {
+      ymembers.push([newName]);
+    }
+
     memberNameInput.value = '';
     showToast(`"${newName}" 멤버가 추가되었습니다.`);
   });
@@ -213,8 +248,7 @@ function initListeners() {
     const amount = parseInt(expAmountInput.value, 10);
     const payer = expPayerSelect.value;
     
-    const state = getAppState();
-    if (state.members.length === 0) {
+    if (localCache.members.length === 0) {
       showToast('지출을 입력하려면 먼저 멤버를 등록해야 합니다.', 'danger');
       return;
     }
@@ -242,9 +276,21 @@ function initListeners() {
       targets: selectedTargets
     };
 
-    yexpenses.push([newExpense]);
-    ymeta.set('lastPayer', payer);
-    ymeta.set('lastDate', date);
+    localCache.expenses.push(newExpense);
+    localCache.lastPayer = payer;
+    localCache.lastDate = date;
+
+    renderExpenses();
+    calculateSettlement();
+    saveLocalBackup();
+
+    if (provider.synced) {
+      ydoc.transact(() => {
+        yexpenses.push([newExpense]);
+        ymeta.set('lastPayer', payer);
+        ymeta.set('lastDate', date);
+      });
+    }
     
     expDescInput.value = '';
     expAmountInput.value = '';
@@ -254,7 +300,14 @@ function initListeners() {
   // Clear Expenses
   btnClearExpenses.addEventListener('click', () => {
     if (confirm('모든 지출 내역을 삭제하시겠습니까? 멤버 정보는 유지됩니다.')) {
-      yexpenses.delete(0, yexpenses.length);
+      localCache.expenses = [];
+      renderExpenses();
+      calculateSettlement();
+      saveLocalBackup();
+
+      if (provider.synced) {
+        yexpenses.delete(0, yexpenses.length);
+      }
       showToast('모든 지출 내역이 삭제되었습니다.');
     }
   });
@@ -293,16 +346,15 @@ function initListeners() {
 
 // --- RENDER FUNCTIONS ---
 
-// Render Member Panel
+// Render Member list panel
 function renderMembers() {
   memberList.innerHTML = '';
   expPayerSelect.innerHTML = '<option value="" disabled selected>멤버를 선택하세요</option>';
   splitTargetsContainer.innerHTML = '';
 
-  const state = getAppState();
-  memberCountBadge.textContent = `${state.members.length}명`;
+  memberCountBadge.textContent = `${localCache.members.length}명`;
 
-  state.members.forEach(member => {
+  localCache.members.forEach(member => {
     // 1. Sidebar member list
     const div = document.createElement('div');
     div.className = 'member-item';
@@ -341,65 +393,82 @@ function renderMembers() {
   });
 
   // Restore Payer select value if valid
-  if (state.lastPayer && state.members.includes(state.lastPayer)) {
-    expPayerSelect.value = state.lastPayer;
+  if (localCache.lastPayer && localCache.members.includes(localCache.lastPayer)) {
+    expPayerSelect.value = localCache.lastPayer;
   }
 }
 
 // Update filter members dropdown options
 function updateFilterDropdown() {
-  const state = getAppState();
   const currentValue = filterMemberSelect.value;
   
   filterMemberSelect.innerHTML = '<option value="">전체 멤버</option>';
-  state.members.forEach(member => {
+  localCache.members.forEach(member => {
     const opt = document.createElement('option');
     opt.value = member;
     opt.textContent = member;
     filterMemberSelect.appendChild(opt);
   });
   
-  if (state.members.includes(currentValue)) {
+  if (localCache.members.includes(currentValue)) {
     filterMemberSelect.value = currentValue;
   } else {
     filterMemberValue = '';
   }
 }
 
-// Remove member from shared state
+// Remove member from local cache and Yjs
 function removeMember(name) {
   if (confirm(`"${name}" 멤버를 정말 삭제하시겠습니까? 관련 내역에서 제외됩니다.`)) {
-    const state = getAppState();
-    
-    // Find index in ymembers
-    const mIndex = state.members.indexOf(name);
+    // Local update
+    const mIndex = localCache.members.indexOf(name);
     if (mIndex !== -1) {
-      ymembers.delete(mIndex, 1);
+      localCache.members.splice(mIndex, 1);
     }
-
-    // Filter and adjust yexpenses
-    const updatedExpenses = state.expenses.filter(exp => {
+    localCache.expenses = localCache.expenses.filter(exp => {
       if (exp.payer === name) return false;
       exp.targets = exp.targets.filter(t => t !== name);
       return exp.targets.length > 0;
     });
 
-    // Replace shared expenses array
-    yexpenses.delete(0, yexpenses.length);
-    if (updatedExpenses.length > 0) {
-      yexpenses.push(updatedExpenses);
+    renderMembers();
+    updateFilterDropdown();
+    renderExpenses();
+    calculateSettlement();
+    saveLocalBackup();
+
+    // Synced update
+    if (provider.synced) {
+      const serverMembers = ymembers.toArray();
+      const serverMIndex = serverMembers.indexOf(name);
+      if (serverMIndex !== -1) {
+        ydoc.transact(() => {
+          ymembers.delete(serverMIndex, 1);
+          
+          const serverExpenses = yexpenses.toArray();
+          const updatedServerExpenses = serverExpenses.filter(exp => {
+            if (exp.payer === name) return false;
+            exp.targets = exp.targets.filter(t => t !== name);
+            return exp.targets.length > 0;
+          });
+          
+          yexpenses.delete(0, yexpenses.length);
+          if (updatedServerExpenses.length > 0) {
+            yexpenses.push(updatedServerExpenses);
+          }
+        });
+      }
     }
     
-    showToast(`"${name}" 멤버를 삭제하고 내역을 동기화했습니다.`);
+    showToast(`"${name}" 멤버를 삭제하고 동기화했습니다.`);
   }
 }
 
 // Render Spreadsheet (with filtering)
 function renderExpenses() {
   expenseTableBody.innerHTML = '';
-  const state = getAppState();
 
-  let filteredExpenses = [...state.expenses];
+  let filteredExpenses = [...localCache.expenses];
 
   // Apply Payer filter
   if (filterMemberValue) {
@@ -424,7 +493,7 @@ function renderExpenses() {
     const tr = document.createElement('tr');
     
     let targetsLabel = '';
-    if (exp.targets.length === state.members.length) {
+    if (exp.targets.length === localCache.members.length) {
       targetsLabel = '전체';
     } else {
       targetsLabel = exp.targets.join(', ');
@@ -452,10 +521,22 @@ function renderExpenses() {
 }
 
 function deleteExpense(id) {
-  const state = getAppState();
-  const index = state.expenses.findIndex(exp => exp.id === id);
+  // Local Update
+  const index = localCache.expenses.findIndex(exp => exp.id === id);
   if (index !== -1) {
-    yexpenses.delete(index, 1);
+    localCache.expenses.splice(index, 1);
+    renderExpenses();
+    calculateSettlement();
+    saveLocalBackup();
+
+    // Synced Update
+    if (provider.synced) {
+      const serverExpenses = yexpenses.toArray();
+      const serverIndex = serverExpenses.findIndex(exp => exp.id === id);
+      if (serverIndex !== -1) {
+        yexpenses.delete(serverIndex, 1);
+      }
+    }
     showToast('지출 내역이 삭제되었습니다.');
   }
 }
@@ -466,13 +547,12 @@ let globalBalances = {};
 let globalTotalSpent = 0;
 
 function calculateSettlement() {
-  const state = getAppState();
   const balances = {};
   const totalPaid = {};
   const totalShouldPay = {};
 
   // Initialize
-  state.members.forEach(member => {
+  localCache.members.forEach(member => {
     balances[member] = 0;
     totalPaid[member] = 0;
     totalShouldPay[member] = 0;
@@ -481,7 +561,7 @@ function calculateSettlement() {
   let totalSpent = 0;
 
   // Process all expenses (independent of UI filters to show true settlements)
-  state.expenses.forEach(exp => {
+  localCache.expenses.forEach(exp => {
     const amount = exp.amount;
     const payer = exp.payer;
     const targets = exp.targets;
@@ -509,14 +589,14 @@ function calculateSettlement() {
 
   // Update overall stats
   statTotalSpent.textContent = `${totalSpent.toLocaleString()}원`;
-  statExpenseCount.textContent = `${state.expenses.length}건`;
+  statExpenseCount.textContent = `${localCache.expenses.length}건`;
 
   // Render individual balances
   balanceSummaryList.innerHTML = '';
-  if (state.members.length === 0) {
+  if (localCache.members.length === 0) {
     balanceSummaryList.innerHTML = '<p class="section-desc">멤버를 추가하면 정산 상태가 노출됩니다.</p>';
   } else {
-    state.members.forEach(member => {
+    localCache.members.forEach(member => {
       const net = Math.round(balances[member] || 0);
       const paid = Math.round(totalPaid[member] || 0);
       const owed = Math.round(totalShouldPay[member] || 0);
@@ -614,13 +694,12 @@ function calculateSettlement() {
 
 // Generate Settle Result shareable text content
 function generateSettlementResultText() {
-  const state = getAppState();
-  let text = `✈️ [${state.title}] 정산 결과\n\n`;
+  let text = `✈️ [${localCache.title}] 정산 결과\n\n`;
   text += `💰 총 지출 금액: ${globalTotalSpent.toLocaleString()}원\n`;
-  text += `📊 총 지출 건수: ${state.expenses.length}건\n\n`;
+  text += `📊 총 지출 건수: ${localCache.expenses.length}건\n\n`;
   
   text += `📝 [개별 지출 현황]\n`;
-  state.members.forEach(member => {
+  localCache.members.forEach(member => {
     const bal = Math.round(globalBalances[member] || 0);
     const sign = bal > 0 ? '+' : '';
     text += `- ${member}: ${sign}${bal.toLocaleString()}원\n`;
@@ -667,8 +746,7 @@ function showToast(message, type = 'success') {
 }
 
 function exportToCSV() {
-  const state = getAppState();
-  if (state.expenses.length === 0) {
+  if (localCache.expenses.length === 0) {
     showToast('내보낼 지출 내역이 없습니다.', 'danger');
     return;
   }
@@ -676,7 +754,7 @@ function exportToCSV() {
   let csvContent = '\uFEFF';
   csvContent += '날짜,상품명/항목,금액,결제자,분할대상\n';
 
-  state.expenses.forEach(exp => {
+  localCache.expenses.forEach(exp => {
     const targets = exp.targets.join('; ');
     csvContent += `"${exp.date}","${exp.description.replace(/"/g, '""')}",${exp.amount},"${exp.payer}","${targets}"\n`;
   });
@@ -685,7 +763,7 @@ function exportToCSV() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
-  link.setAttribute('download', `${state.title}_정산내역.csv`);
+  link.setAttribute('download', `${localCache.title}_정산내역.csv`);
   link.style.visibility = 'hidden';
   document.body.appendChild(link);
   link.click();
@@ -707,5 +785,6 @@ function escapeHtml(string) {
 
 // Initialise execution
 window.addEventListener('DOMContentLoaded', () => {
+  runInitialRender();
   initListeners();
 });
