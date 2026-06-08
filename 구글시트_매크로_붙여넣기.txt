@@ -2,9 +2,7 @@
 // 적용 방법: 구글 스프레드시트 ➔ 확장 프로그램 ➔ Apps Script 클릭 후 아래 코드 전체 붙여넣기 후 저장(Ctrl+S)
 
 function calculateDebts() {
-  // 데이터 읽기 시트는 "정산 결과"
   var resultsSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("정산 결과");
-  // 데이터를 출력하고 화면에 보일 시트는 "대시보드"
   var dashSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("대시보드");
   
   if (!resultsSheet || !dashSheet) {
