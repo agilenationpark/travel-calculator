@@ -2,7 +2,9 @@
 let state = {
   title: '제천 캠핑 정산',
   members: ['윤선', '슬기', '윤아', '선미', '혜진'],
-  expenses: []
+  expenses: [],
+  lastPayer: '',
+  lastDate: ''
 };
 
 // Initial Sample Data (Only loaded when localStorage and URL are completely empty)
@@ -13,7 +15,9 @@ const sampleData = {
     { id: 1, date: '2026-06-05', description: '첫날 장보기', amount: 150000, payer: '윤선', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
     { id: 2, date: '2026-06-06', description: '캠핑장 추가비', amount: 50000, payer: '슬기', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
     { id: 3, date: '2026-06-06', description: '카페 커피', amount: 30000, payer: '윤아', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] }
-  ]
+  ],
+  lastPayer: '윤아',
+  lastDate: '2026-06-06'
 };
 
 // --- DOM ELEMENTS ---
@@ -88,6 +92,12 @@ function init() {
   // Initial render
   tripTitleInput.value = state.title;
   renderMembers();
+  if (state.lastDate) {
+    expDateInput.value = state.lastDate;
+  }
+  if (state.lastPayer && state.members.includes(state.lastPayer)) {
+    expPayerSelect.value = state.lastPayer;
+  }
   renderExpenses();
   calculateSettlement();
 
@@ -191,6 +201,8 @@ function setupEventListeners() {
     };
 
     state.expenses.push(newExpense);
+    state.lastPayer = payer;
+    state.lastDate = date;
     
     // Reset inputs but keep date and payer for quick multi-entry
     expDescInput.value = '';
@@ -280,6 +292,11 @@ function renderMembers() {
     });
     splitTargetsContainer.appendChild(label);
   });
+
+  // Keep the selected state for last payer after dropdown reload
+  if (state.lastPayer && state.members.includes(state.lastPayer)) {
+    expPayerSelect.value = state.lastPayer;
+  }
 }
 
 // Remove member and update related data
