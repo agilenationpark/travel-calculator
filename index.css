@@ -707,3 +707,34 @@ select:focus {
   from { transform: translateY(100%); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* Filter controls style */
+.filter-controls-group {
+  display: flex;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  align-items: flex-end;
+}
+
+.filter-controls-group .form-group {
+  flex: 1;
+}
+
+.filter-controls-group .btn {
+  height: 42px;
+}
+
+@media (max-width: 480px) {
+  .filter-controls-group {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@keyframes slideInUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}

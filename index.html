@@ -28,24 +28,6 @@
     <!-- Main Grid Layout -->
     <main class="app-main">
       
-      <!-- Left Sidebar: Member Management -->
-      <section class="card sidebar-card" id="memberSection">
-        <div class="card-header">
-          <h2>👥 여행 멤버 / 가족</h2>
-          <span class="badge" id="memberCount">0명</span>
-        </div>
-        <div class="card-body">
-          <p class="section-desc">정산에 참여할 멤버 또는 가족 이름을 등록하세요.</p>
-          <form id="memberForm" class="input-group">
-            <input type="text" id="memberName" placeholder="이름 또는 가족명 (예: 길동이네)" required>
-            <button type="submit" class="btn btn-secondary">추가</button>
-          </form>
-          <div class="member-list" id="memberList">
-            <!-- Dynamically populated -->
-          </div>
-        </div>
-      </section>
-
       <!-- Center: Expense Sheet -->
       <section class="card sheet-card" id="expenseSection">
         <div class="card-header">
@@ -83,6 +65,21 @@
               <button type="submit" class="btn btn-primary w-full">지출 내역 추가</button>
             </div>
           </form>
+
+          <!-- Filter Controls -->
+          <div class="filter-controls-group">
+            <div class="form-group">
+              <label for="filterMember">멤버 필터</label>
+              <select id="filterMember">
+                <option value="">전체 멤버</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="filterDate">날짜 필터</label>
+              <input type="date" id="filterDate">
+            </div>
+            <button id="btnResetFilter" class="btn btn-outline">초기화</button>
+          </div>
 
           <!-- Expense Table / Spreadsheet -->
           <div class="table-container">
@@ -151,6 +148,24 @@
         </div>
       </section>
 
+      <!-- Bottom Card: Member Management (Re-positioned) -->
+      <section class="card sidebar-card" id="memberSection">
+        <div class="card-header">
+          <h2>👥 여행 멤버 / 가족</h2>
+          <span class="badge" id="memberCount">0명</span>
+        </div>
+        <div class="card-body">
+          <p class="section-desc">정산에 참여할 멤버 또는 가족 이름을 등록하세요.</p>
+          <form id="memberForm" class="input-group">
+            <input type="text" id="memberName" placeholder="이름 또는 가족명 (예: 길동이네)" required>
+            <button type="submit" class="btn btn-secondary">추가</button>
+          </form>
+          <div class="member-list" id="memberList">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -172,6 +187,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
