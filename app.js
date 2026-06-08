@@ -1,18 +1,18 @@
 // Travel Expense Calculator State
 let state = {
-  title: '우리 가족 여행',
-  members: [],
+  title: '제천 캠핑 정산',
+  members: ['윤선', '슬기', '윤아', '선미', '혜진'],
   expenses: []
 };
 
 // Initial Sample Data (Only loaded when localStorage and URL are completely empty)
 const sampleData = {
-  title: '제주도 가족 여행 정산',
-  members: ['엄마', '아빠', '삼촌', '고모'],
+  title: '제천 캠핑 정산',
+  members: ['윤선', '슬기', '윤아', '선미', '혜진'],
   expenses: [
-    { id: 1, date: '2026-06-05', description: '첫날 흑돼지 저녁', amount: 150000, payer: '엄마', targets: ['엄마', '아빠', '삼촌', '고모'] },
-    { id: 2, date: '2026-06-06', description: '렌트카 충전비', amount: 48000, payer: '삼촌', targets: ['엄마', '아빠', '삼촌', '고모'] },
-    { id: 3, date: '2026-06-06', description: '삼촌이랑 고모 커피', amount: 18000, payer: '고모', targets: ['삼촌', '고모'] }
+    { id: 1, date: '2026-06-05', description: '첫날 장보기', amount: 150000, payer: '윤선', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
+    { id: 2, date: '2026-06-06', description: '캠핑장 추가비', amount: 50000, payer: '슬기', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] },
+    { id: 3, date: '2026-06-06', description: '카페 커피', amount: 30000, payer: '윤아', targets: ['윤선', '슬기', '윤아', '선미', '혜진'] }
   ]
 };
 
@@ -39,7 +39,6 @@ const statExpenseCount = document.getElementById('statExpenseCount');
 const balanceSummaryList = document.getElementById('balanceSummaryList');
 const debtList = document.getElementById('debtList');
 
-const btnShare = document.getElementById('btnShare');
 const btnCopyResult = document.getElementById('btnCopyResult');
 const btnExportCSV = document.getElementById('btnExportCSV');
 
@@ -79,10 +78,11 @@ function init() {
     }
   }
 
-  // 3. Fallback to sample data if state is empty
-  if (state.members.length === 0 && state.expenses.length === 0) {
+  // 3. Fallback to sample data if state is empty, or reset to new defaults if using old defaults
+  if (state.members.length === 0 || state.title === '우리 가족 여행' || state.title === '제주도 가족 여행 정산') {
     state = JSON.parse(JSON.stringify(sampleData));
-    showToast('샘플 데이터를 로드했습니다. 자유롭게 수정해 보세요!');
+    saveToLocalStorage();
+    showToast('기본 멤버(윤선, 슬기, 윤아, 선미, 혜진)와 기본 타이틀로 세팅되었습니다!');
   }
 
   // Initial render
@@ -222,28 +222,6 @@ function setupEventListeners() {
   // Export to CSV
   btnExportCSV.addEventListener('click', () => {
     exportToCSV();
-  });
-
-  // Share Modal Actions
-  btnShare.addEventListener('click', () => {
-    const code = compressState(state);
-    if (!code) {
-      showToast('공유 링크 생성에 실패했습니다.', 'danger');
-      return;
-    }
-    const shareUrl = `${window.location.origin}${window.location.pathname}?data=${code}`;
-    shareUrlInput.value = shareUrl;
-    shareModal.classList.add('active');
-  });
-
-  closeModal.addEventListener('click', () => {
-    shareModal.classList.remove('active');
-  });
-
-  btnCopyUrl.addEventListener('click', () => {
-    shareUrlInput.select();
-    copyTextToClipboard(shareUrlInput.value, '공유 링크가 클립보드에 복사되었습니다.');
-    shareModal.classList.remove('active');
   });
 
   // Close modal when clicking outside
