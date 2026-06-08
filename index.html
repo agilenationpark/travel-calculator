@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>가족 여행 정산기 | Travel Expense Calculator</title>
+  <!-- Google Fonts: Outfit (English numbers/titles) & Noto Sans KR (Korean text) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <svg class="icon-logo" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+        </svg>
+        <h1>가족 여행 정산기</h1>
+      </div>
+      <div class="trip-title-container">
+        <input type="text" id="tripTitle" placeholder="여행 제목을 입력하세요 (예: 2026 제주도 가족 여행)" value="우리 가족 여행">
+      </div>
+      <div class="header-actions">
+        <button id="btnShare" class="btn btn-primary btn-glow">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 10.742L12.02 12.2l3.336-1.458M9.04 5.05l5.924 2.58m-.28 8.68l-5.644-2.47M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          공유 링크 생성
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Grid Layout -->
+    <main class="app-main">
+      
+      <!-- Left Sidebar: Member Management -->
+      <section class="card sidebar-card" id="memberSection">
+        <div class="card-header">
+          <h2>👥 여행 멤버 / 가족</h2>
+          <span class="badge" id="memberCount">0명</span>
+        </div>
+        <div class="card-body">
+          <p class="section-desc">정산에 참여할 멤버 또는 가족 이름을 등록하세요.</p>
+          <form id="memberForm" class="input-group">
+            <input type="text" id="memberName" placeholder="이름 또는 가족명 (예: 길동이네)" required>
+            <button type="submit" class="btn btn-secondary">추가</button>
+          </form>
+          <div class="member-list" id="memberList">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Center: Expense Sheet -->
+      <section class="card sheet-card" id="expenseSection">
+        <div class="card-header">
+          <h2>📊 지출 내역 스프레드시트</h2>
+          <button id="btnClearExpenses" class="btn btn-text-danger">전체 삭제</button>
+        </div>
+        <div class="card-body">
+          <!-- Add Expense Form -->
+          <form id="expenseForm" class="expense-entry-grid">
+            <div class="form-group">
+              <label for="expDate">날짜</label>
+              <input type="date" id="expDate" required>
+            </div>
+            <div class="form-group">
+              <label for="expDescription">상품명/항목</label>
+              <input type="text" id="expDescription" placeholder="예: 저녁 흑돼지, 렌트카" required>
+            </div>
+            <div class="form-group">
+              <label for="expAmount">금액 (원)</label>
+              <input type="number" id="expAmount" min="0" placeholder="예: 120000" required>
+            </div>
+            <div class="form-group">
+              <label for="expPayer">결제자</label>
+              <select id="expPayer" required>
+                <option value="" disabled selected>멤버를 선택하세요</option>
+              </select>
+            </div>
+            <div class="form-group full-width">
+              <label>나누기 대상 (기본값: 전체)</label>
+              <div class="split-target-checkboxes" id="splitTargets">
+                <!-- Dynamically populated check boxes -->
+              </div>
+            </div>
+            <div class="form-actions full-width">
+              <button type="submit" class="btn btn-primary w-full">지출 내역 추가</button>
+            </div>
+          </form>
+
+          <!-- Expense Table / Spreadsheet -->
+          <div class="table-container">
+            <table class="spreadsheet-table" id="expenseTable">
+              <thead>
+                <tr>
+                  <th style="width: 15%">날짜</th>
+                  <th style="width: 30%">상품명/항목</th>
+                  <th style="width: 20%">금액</th>
+                  <th style="width: 15%">결제자</th>
+                  <th style="width: 15%">분할 대상</th>
+                  <th style="width: 5%">삭제</th>
+                </tr>
+              </thead>
+              <tbody id="expenseTableBody">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+            <div class="empty-state" id="emptyState">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+              <p>아직 등록된 지출 내역이 없습니다.<br>위 입력 폼에서 여행 지출을 추가해 보세요!</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Settle Dashboard -->
+      <section class="card result-card" id="settlementSection">
+        <div class="card-header">
+          <h2>💵 정산 & 송금 요약</h2>
+        </div>
+        <div class="card-body">
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">총 지출</span>
+              <span class="stat-value" id="statTotalSpent">0원</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">등록된 지출 건수</span>
+              <span class="stat-value" id="statExpenseCount">0건</span>
+            </div>
+          </div>
+
+          <!-- Indiv Balance Summary -->
+          <h3 class="subsection-title">개별 정산 상태</h3>
+          <div class="balance-summary-list" id="balanceSummaryList">
+            <!-- Dynamically populated (Who paid how much, who needs to pay how much, net balance) -->
+          </div>
+
+          <!-- Simplifed Debt Transactions -->
+          <h3 class="subsection-title">💡 최적 송금 방법 (추천)</h3>
+          <div class="debt-list" id="debtList">
+            <!-- Dynamically populated list of transactions -->
+          </div>
+
+          <div class="settlement-actions">
+            <button id="btnCopyResult" class="btn btn-secondary w-full">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+              카톡 공유용 결과 복사
+            </button>
+            <button id="btnExportCSV" class="btn btn-outline w-full">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Excel (CSV) 내보내기
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Notification System -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Modal for Share Link -->
+  <div id="shareModal" class="modal">
+    <div class="modal-content card">
+      <div class="modal-header">
+        <h3>🔗 공유 링크 생성 완료</h3>
+        <button class="close-btn" id="closeModal">&times;</button>
+      </div>
+      <p class="modal-desc">아래의 링크를 카카오톡이나 문자메시지로 다른 가족들에게 전송하세요. 링크를 통해 접속하면 동일한 입력 데이터에서 추가 정산이 가능합니다.</p>
+      <div class="share-url-box">
+        <input type="text" id="shareUrlInput" readonly>
+        <button id="btnCopyUrl" class="btn btn-primary">복사</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
