@@ -1,0 +1,63 @@
+// === 구글 스프레드시트 최적 송금 계산 매크로 스크립트 ===
+// 적용 방법: 구글 스프레드시트 ➔ 확장 프로그램 ➔ Apps Script 클릭 후 아래 코드 전체 붙여넣기 후 저장(Ctrl+S)
+
+function calculateDebts() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("정산 결과");
+  if (!sheet) {
+    Browser.msgBox("오류: '정산 결과' 시트 이름을 확인해 주세요.");
+    return;
+  }
+  
+  // A2:D6 영역의 데이터 읽기 (5명 멤버 기준)
+  var data = sheet.getRange("A2:D6").getValues();
+  
+  var creditors = [];
+  var debtors = [];
+  
+  for (var i = 0; i < data.length; i++) {
+    var name = data[i][0];
+    var balance = Math.round(data[i][3]); // D열 (정산 결과)
+    
+    if (balance > 10) {
+      creditors.push({name: name, amount: balance});
+    } else if (balance < -10) {
+      debtors.push({name: name, amount: -balance});
+    }
+  }
+  
+  // 송금 거래 계산
+  var transactions = [];
+  var dIdx = 0, cIdx = 0;
+  
+  // 큰 금액 순서로 정렬
+  debtors.sort((a,b) => b.amount - a.amount);
+  creditors.sort((a,b) => b.amount - a.amount);
+  
+  while (dIdx < debtors.length && cIdx < creditors.length) {
+    var debtor = debtors[dIdx];
+    var creditor = creditors[cIdx];
+    var transfer = Math.min(debtor.amount, creditor.amount);
+    
+    transactions.push(debtor.name + " ➔ " + creditor.name + " : " + transfer.toLocaleString() + "원");
+    
+    debtor.amount -= transfer;
+    creditor.amount -= transfer;
+    
+    if (debtor.amount <= 10) dIdx++;
+    if (creditor.amount <= 10) cIdx++;
+  }
+  
+  // 시트 우측 F열에 결과 출력
+  sheet.getRange("F1").setValue("💡 추천 송금 방법").setFontWeight("bold").setFontColor("#1F497D").setFontSize(11);
+  sheet.getRange("F2:F20").clearContent(); // 기존 결과 클리어
+  
+  if (transactions.length === 0) {
+    sheet.getRange("F2").setValue("모든 정산이 완료되었습니다.");
+  } else {
+    for (var j = 0; j < transactions.length; j++) {
+      sheet.getRange("F" + (j + 2)).setValue(transactions[j]);
+    }
+  }
+  
+  Browser.msgBox("송금 계산이 완료되었습니다! F열의 정산 결과를 확인하세요.");
+}
