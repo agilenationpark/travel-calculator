@@ -10,7 +10,6 @@ function calculateDebts() {
     return;
   }
   
-  // A2:D6 영역의 데이터 읽기 (5명 멤버 기준)
   var data = resultsSheet.getRange("A2:D6").getValues();
   
   var creditors = [];
@@ -27,11 +26,9 @@ function calculateDebts() {
     }
   }
   
-  // 송금 거래 계산
   var transactions = [];
   var dIdx = 0, cIdx = 0;
   
-  // 큰 금액 순서로 정렬
   debtors.sort((a,b) => b.amount - a.amount);
   creditors.sort((a,b) => b.amount - a.amount);
   
@@ -49,7 +46,6 @@ function calculateDebts() {
     if (creditor.amount <= 10) cIdx++;
   }
   
-  // 대시보드 시트 우측 J열에 결과 출력
   dashSheet.getRange("J3").setValue("💡 추천 송금 방법").setFontWeight("bold").setFontColor("#1F497D").setFontSize(11);
   dashSheet.getRange("J4:J25").clearContent(); // 기존 결과 클리어
   
