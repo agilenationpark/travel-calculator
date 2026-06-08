@@ -2,15 +2,14 @@
 // 적용 방법: 구글 스프레드시트 ➔ 확장 프로그램 ➔ Apps Script 클릭 후 아래 코드 전체 붙여넣기 후 저장(Ctrl+S)
 
 function calculateDebts() {
+  // A22:D26 영역의 숨겨진 멤버 데이터 읽기
   var resultsSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("정산 결과");
-  var dashSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("대시보드");
-  
-  if (!resultsSheet || !dashSheet) {
-    Browser.msgBox("오류: '정산 결과' 시트와 '대시보드' 시트 이름을 확인해 주세요.");
+  if (!resultsSheet) {
+    Browser.msgBox("오류: '정산 결과' 시트 이름을 확인해 주세요.");
     return;
   }
   
-  var data = resultsSheet.getRange("A2:D6").getValues();
+  var data = resultsSheet.getRange("A22:D26").getValues();
   
   var creditors = [];
   var debtors = [];
@@ -46,16 +45,17 @@ function calculateDebts() {
     if (creditor.amount <= 10) cIdx++;
   }
   
-  dashSheet.getRange("J3").setValue("💡 추천 송금 방법").setFontWeight("bold").setFontColor("#1F497D").setFontSize(11);
-  dashSheet.getRange("J4:J25").clearContent(); // 기존 결과 클리어
+  // 정산 결과 시트 F열에 결과 출력
+  resultsSheet.getRange("F3").setValue("💡 추천 송금 방법").setFontWeight("bold").setFontColor("#1F497D").setFontSize(11);
+  resultsSheet.getRange("F4:F25").clearContent(); // 기존 결과 클리어
   
   if (transactions.length === 0) {
-    dashSheet.getRange("J4").setValue("모든 정산이 완료되었습니다.");
+    resultsSheet.getRange("F4").setValue("모든 정산이 완료되었습니다.");
   } else {
     for (var j = 0; j < transactions.length; j++) {
-      dashSheet.getRange("J" + (j + 4)).setValue(transactions[j]);
+      resultsSheet.getRange("F" + (j + 4)).setValue(transactions[j]);
     }
   }
   
-  Browser.msgBox("송금 계산이 완료되었습니다! 대시보드 시트 J열을 확인하세요.");
+  Browser.msgBox("송금 계산이 완료되었습니다! 정산 결과 시트 F열을 확인하세요.");
 }
