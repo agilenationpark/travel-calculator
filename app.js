@@ -21,8 +21,8 @@ if (!room) {
 
 // --- YJS SHARED STATE INITIALIZATION ---
 const ydoc = new Y.Doc();
-// Use a reliable websocket server (demos.yjs.dev is the default)
-const provider = new WebsocketProvider('wss://demos.yjs.dev', `travel-calc-collab-${room}`, ydoc);
+// Use a reliable websocket server (y-websocket.fly.dev is faster and more stable)
+const provider = new WebsocketProvider('wss://y-websocket.fly.dev', `travel-calc-collab-${room}`, ydoc);
 
 const yexpenses = ydoc.getArray('expenses');
 const ymembers = ydoc.getArray('members');
@@ -111,6 +111,7 @@ function runInitialRender() {
   tripTitleInput.value = localCache.title;
   const today = new Date().toISOString().split('T')[0];
   expDateInput.value = localCache.lastDate || today;
+  document.getElementById('lblRoomCode').textContent = room;
 
   renderMembers();
   updateFilterDropdown();
@@ -341,6 +342,12 @@ function initListeners() {
     filterDateValue = '';
     renderExpenses();
     showToast('필터 조회가 초기화되었습니다.');
+  });
+
+  // Room Link Copy Action
+  document.getElementById('btnCopyRoomLink').addEventListener('click', () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?room=${room}`;
+    copyTextToClipboard(shareUrl, '모바일 공유용 방 링크가 복사되었습니다. 카카오톡 등으로 전송해 접속하세요!');
   });
 }
 

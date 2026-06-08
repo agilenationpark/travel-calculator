@@ -756,3 +756,29 @@ select:focus {
   background-color: var(--danger-color);
   box-shadow: 0 0 8px var(--danger-color);
 }
+
+/* Room share badge style */
+.room-share-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  color: var(--primary-color);
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  margin-top: 0.35rem;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+.room-share-badge:hover {
+  background: rgba(99, 102, 241, 0.15);
+  transform: translateY(-1px);
+}
+.icon-copy {
+  width: 12px;
+  height: 12px;
+}
